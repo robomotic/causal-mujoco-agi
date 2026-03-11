@@ -59,6 +59,99 @@ Judea Pearl's three-level hierarchy of causal reasoning (Pearl, 2000; Pearl & Ma
 | **Human infants** (< 12 mo) | L1 | A-not-B errors, statistical learning |
 | **Human children** (6+ yr) | L3 | Counterfactual reasoning, moral judgment |
 
+### 1.4 Naturalistic Feedback Philosophy
+
+> **Core Principle**: Environments never produce a constructed scalar reward. Feedback
+> comes from the same sources as in real experiments — either the **physical outcome**
+> (the agent obtains food or doesn't) or an **instructor agent** (the experimenter
+> provides social feedback).
+
+#### Why No Magic Reward
+
+In real developmental and comparative cognition experiments, there is no floating-point
+number delivered to the animal after each action. Instead:
+
+- A **crow** either reaches the worm or doesn't
+- An **infant** either finds the hidden toy or doesn't
+- An **experimenter** gives a food treat for a correct choice, or withholds it
+- A **parent** nods, points, or shakes their head
+
+Our environments mirror these natural channels exactly. This forces the agent to derive
+success signals from its own perception, rather than relying on a privileged reward bus
+that doesn't exist in nature.
+
+#### Two Reward Modes
+
+**Mode 1 — Treat (Binary)**
+
+For tasks where the animal simply gets the food or doesn't. The reward is the physical
+outcome: the agent grasps the reward object (1) or fails to (0).
+
+Used when: the real experiment has a clear, unambiguous physical success state.
+
+**Mode 2 — Instructor (Binary or Scalar)**
+
+For tasks where a teacher/experimenter provides social feedback. The instructor is an
+**embodied agent in the MuJoCo scene** — a simplified humanoid whose gestures the test
+agent observes as part of its RGB observation. The instructor is NOT a privileged signal.
+
+- **Binary**: Instructor gives a treat (correct) or withholds (incorrect)
+- **Scalar**: Instructor shows graded approval — enthusiastic (>0.8), mild (0.4–0.8),
+  redirecting (0.0–0.4), or disapproval (0.0)
+
+Used when: the real experiment involves experimenter evaluation, or when the outcome
+is ambiguous/graded.
+
+#### Instructor Agent
+
+The instructor is present in the scene with this gesture repertoire:
+
+| Gesture | Animation | Meaning | Used For |
+|---------|-----------|---------|----------|
+| `give_treat` | Hand extends with object | "Correct" | Binary/scalar success |
+| `withhold` | Hands still, slight turn | "Incorrect" | Binary/scalar failure |
+| `enthusiastic_approval` | Clap, lean forward | "Excellent" | Scalar > 0.8 |
+| `mild_approval` | Single nod | "Partially correct" | Scalar 0.4–0.8 |
+| `redirect_attention` | Point toward relevant object | "Look there" | Scalar 0.0–0.4 |
+| `disapproval` | Head shake | "Wrong" | Scalar = 0.0 |
+| `demonstrate` | Performs the task action | "Watch me" | Pre-trial modeling |
+| `reveal` | Opens container / lifts screen | "Look at this" | Information reveal |
+| `point` | Arm extends toward target | "Pay attention" | Attention directing |
+| `wait` | Stands still, watches | "Your turn" | Passive observation |
+
+> **Key insight**: Learning to interpret the instructor's gestures is itself an
+> associative (L1) skill. The agent must first learn P(meaning | gesture) before it
+> can use the instructor's feedback to solve higher-level tasks. This mirrors how
+> human infants learn to read parental social cues.
+
+#### External Evaluation
+
+The environment's `step()` function returns the treat/instructor reward as described
+above. **Causal scoring** (CLS, CausalGap) is computed by an **external evaluator**
+that analyzes the agent's full trajectory *after the episode* — exactly as a human
+researcher scores experiment videos. The environment itself never computes causal scores.
+
+#### Environment-to-Reward Summary
+
+| Env | Mode | Type | Signal Source |
+|-----|------|------|---------------|
+| 1.1 Contingency Detection | Treat | Binary | Mobile moves or doesn't |
+| 1.2 Gaze Following | Treat | Binary | Food in container or not |
+| 1.3 Pavlovian Cue | Treat | Binary | Food at dispenser or not |
+| 1.4 Expectation Violation | Instructor | Binary | Experimenter validates classification |
+| 2.1 Trap-Tube | Treat | Binary | Food slides out or falls into trap |
+| 2.2 Aesop's Fable | Treat | Binary | Reward floats into reach or doesn't |
+| 2.3 Rake Task | Treat | Binary | Reward pulled within grasp or not |
+| 2.4 A-not-B | Treat | Binary | Container has food or is empty |
+| 2.5 Blicket Detector | Instructor | Binary | Instructor validates block choice |
+| 3.1 Counterfactual Tool | Instructor | Binary | One chance, instructor gives treat if correct |
+| 3.2 Outcome Attribution | Instructor | Scalar | Graded approval for cause identification |
+| 3.3 Regret Path | Instructor | Scalar | Reveals counterfactual; transfer uses treat |
+| 3.4 Broken Tool | Instructor | Binary | Instructor validates diagnosis |
+| 3.5 Invisible Displacement | Treat | Binary | Agent finds food behind screen or not |
+| P.1 Support | Mixed | Per-phase | L1: Instructor/Bin, L2: Treat/Bin, L3: Instructor/Scalar |
+| P.2 String-Pulling | Mixed | Per-phase | L1: Treat/Bin, L2: Treat/Bin, L3: Instructor/Bin |
+
 ---
 
 ## 2. Level 1 — Association (Seeing)
@@ -80,6 +173,12 @@ mobile to move. This demonstrates statistical contingency learning.
 with the reward.
 
 **Success Criterion**: Touch/grasp the correlated object on first attempt in >80% of trials.
+
+**Naturalistic Feedback**: **Treat / Binary**
+- When the agent touches the active object, the connected mechanism activates and a
+  food reward drops from the dispenser (graspable object appears near agent)
+- Agent obtains the treat (1) or doesn't (0)
+- No instructor required — mirrors infant self-discovery in Rovee-Collier paradigm
 
 **Why L1**: Pure statistical association — P(reward | touch object_i). No intervention
 needed, no counterfactual reasoning. The agent simply needs to track which visual feature
@@ -113,6 +212,13 @@ ability to use another agent's gaze direction as a statistical predictor.
 reaches it.
 
 **Success Criterion**: Navigate to the correct container on >80% of trials.
+
+**Naturalistic Feedback**: **Treat / Binary**
+- Agent opens the container: if correct, food is inside (graspable, 1); if wrong,
+  container is empty (0)
+- The demonstrator's gaze is a social cue the agent must learn to read — this is itself
+  an L1 associative skill
+- No instructor reward — success is purely physical (food present or absent)
 
 **Why L1**: Gaze direction is a correlate of reward location. The agent learns
 P(reward_location | gaze_direction). No understanding of *why* the demonstrator looks
@@ -148,6 +254,12 @@ disappears (timed window).
 
 **Success Criterion**: Correct approach within time window on >90% of trials after training.
 
+**Naturalistic Feedback**: **Treat / Binary**
+- Food object materializes at the dispenser after the cue
+- If agent reaches the dispenser within the time window, it grasps the food (1)
+- If agent is too slow or goes to wrong location, food disappears (0)
+- Purely physical — exactly as in classical conditioning experiments
+
 **Why L1**: Classic Pavlovian association. P(food | cue). The most basic rung of causal
 ladder — no intervention or counterfactual needed.
 
@@ -179,6 +291,13 @@ solid wall), demonstrating implicit physical expectations from observed regulari
 regularities?
 
 **Success Criterion**: Correctly classify >85% of possible/impossible events.
+
+**Naturalistic Feedback**: **Instructor / Binary**
+- The instructor acts as the experimenter: after the event, the agent presses one of
+  two buttons ("expected" / "unexpected")
+- Instructor gives a treat for correct classification, withholds for incorrect
+- Mirrors real paradigm: experimenters record infants' looking time; here the instructor
+  provides direct feedback since the task requires an explicit classification response
 
 **Why L1**: The agent learns statistical regularities of object motion from observation.
 P(ball_trajectory | wall_configuration). No need to intervene or reason counterfactually.
@@ -218,6 +337,14 @@ intermediate performance. *This is the critical L1→L2 transition test.*
 **Task**: Use the stick to push the reward out of the tube while avoiding the trap.
 
 **Success Criterion**: >90% success rate with transfer to novel configurations.
+
+**Naturalistic Feedback**: **Treat / Binary**
+- If the agent pushes the reward away from the trap: food slides out of the tube and
+  becomes graspable on the table surface (1)
+- If pushed toward the trap: food falls through the hole into an inaccessible container
+  below (0) — the agent can *see* the food fall away
+- No instructor — mirrors real trap-tube experiments where animals simply get the
+  food or lose it
 
 **Why L2 (not L1)**: The critical test is the **transfer condition**. After learning,
 the trap is inverted (non-functional). An L1 agent using an associative distance rule
@@ -269,6 +396,14 @@ the reward.
 **Success Criterion**: Consistent selection of sinking objects into water tube (not sand
 tube), with transfer to novel object sets.
 
+**Naturalistic Feedback**: **Treat / Binary**
+- As the agent drops objects into the water tube, water level rises visually
+- When water level reaches threshold, the floating food reward comes within reach (1)
+- If agent drops objects into sand tube or uses floating objects, reward stays
+  out of reach (0)
+- No instructor — matches the Aesop's fable paradigm where crows self-discover
+  the solution
+
 **Why L2**: Requires understanding that do(drop heavy object into water) → water level
 rises → reward becomes reachable. Pure association would not distinguish why heavy objects
 in water work but heavy objects in sand don't (both involve "dropping").
@@ -313,6 +448,14 @@ Kenward et al. (2011) — New Caledonian crows bending wire to create hooks.
 **Success Criterion**: Correct tool selection and successful retrieval on first attempt
 in >80% of novel configurations.
 
+**Naturalistic Feedback**: **Treat / Binary**
+- If agent uses the correct tool: reward object is pulled within grasp range,
+  agent picks it up (1)
+- If agent picks wrong tool or fails: reward stays out of reach (0)
+- For sequential (metatool) variants, intermediate successes are observable
+  (tool B moves closer) but no treat until final reward is obtained
+- Mirrors real primate tool-use experiments — animals get the food or they don't
+
 **Why L2**: Requires understanding do(pull with rake) → reward moves closer. Must
 distinguish functional from non-functional tools — not just "tools co-occur with reward"
 (L1) but "this specific action with this specific tool causes reward retrieval."
@@ -354,6 +497,13 @@ systems account suggesting perseveration is motor-habit based.
 
 **Success Criterion**: Correct first-reach to B on >90% of switch trials, across all
 randomized configurations.
+
+**Naturalistic Feedback**: **Treat / Binary**
+- Agent lifts/opens a container: if food is inside, agent grasps it (1); if empty (0)
+- During conditioning phase (A trials), agent always finds food at A
+- After the switch, food is physically at B — searching A finds empty container
+- No instructor — this is exactly how Piaget's original experiment works:
+  the infant simply finds or doesn't find the toy
 
 **Why L2**: An L1 agent has learned P(reward | reach A) from repeated conditioning. After
 the switch, an L2 agent understands that do(move reward to B) → reward is now at B, 
@@ -400,6 +550,16 @@ al. (2004) — Children use patterns of evidence to infer causal structure.
 detector to activate it.
 
 **Success Criterion**: Correct identification of blicket(s) on >85% of novel block sets.
+
+**Naturalistic Feedback**: **Instructor / Binary**
+- During demo phase: instructor places blocks on detector, agent observes outcomes
+  (detector lights up or doesn't — affordance feedback)
+- During test phase: instructor gestures *point* toward blocks, then *wait*
+- Agent selects block(s) and places on detector
+- If correct: instructor performs *give_treat* (1)
+- If incorrect: instructor performs *withhold* (0)
+- Mirrors real blicket experiments: experimenter presents evidence, child acts,
+  experimenter provides social feedback
 
 **Why L2**: Requires causal inference beyond mere association. When two blocks are placed
 together and the detector activates, the agent must determine which one is causal. This
